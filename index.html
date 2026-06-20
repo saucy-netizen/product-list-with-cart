@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- displays site properly based on user's device -->
+
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/images/favicon-32x32.png">
+  
+  <title>Product list with cart</title>
+
+  <!-- Feel free to remove these styles or customise in your own stylesheet 👍 -->
+  <!-- <style>
+    .attribution { font-size: 0.6875rem; text-align: center; }
+    .attribution a { color: hsl(228, 45%, 44%); }
+  </style> -->
+ 
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  
+
+</head>
+<body >
+  <div class="products-grid" id="products-container"></div>
+        </main>
+
+        <aside class="cart-sidebar">
+            <h2 class="cart-title">Your Cart (<span id="cart-count">0</span>)</h2>
+            
+            <div id="cart-empty-state" class="cart-empty">
+                <img src="https://res.cloudinary.com/dz209s6jk/image/upload/v1721137042/Challenges/wdn7v886bylm9lyw0g6a.jpg" alt="Empty Cart" style="width: 120px; margin-bottom: 16px; display:none;">
+                <div style="font-size: 4rem; color: var(--rose-300)">🛒</div>
+                <p>Your added items will appear here</p>
+            </div>
+
+            <div id="cart-active-state" style="display: none;">
+                <ul class="cart-items-list" id="cart-items-container"></ul>
+                <div class="cart-total-container">
+                    <span>Order Total</span>
+                    <span class="cart-total-price" id="cart-total-price">$0.00</span>
+                </div>
+                <div class="carbon-delivery">
+                    <span>🌳</span> This is a <strong>carbon-neutral</strong> delivery
+                </div>
+                <button class="btn-confirm" id="btn-open-confirm">Confirm Order</button>
+            </div>
+        </aside>
+    </div>
+
+    <div class="modal-overlay" id="order-modal">
+        <div class="modal-content">
+            <div class="confirm-icon">✓</div>
+            <h2 class="modal-title">Order Confirmed</h2>
+            <p class="modal-subtitle">We hope you enjoy your food!</p>
+            
+            <div class="confirmed-items-summary">
+                <div id="confirmed-items-list"></div>
+                <div class="cart-total-container" style="margin-top: 16px;">
+                    <span>Order Total</span>
+                    <span class="cart-total-price" id="modal-total-price">$0.00</span>
+                </div>
+            </div>
+            
+            <button class="btn-confirm" id="btn-start-new">Start New Order</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal-content">
+            <h2 class="modal-title" style="font-size: 1.5rem;">Edit Product</h2>
+            <form id="edit-form">
+                <input type="hidden" id="edit-id">
+                <div class="form-group">
+                    <label for="edit-name">Product Name</label>
+                    <input type="text" id="edit-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-category">Category</label>
+                    <input type="text" id="edit-category" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-price">Price ($)</label>
+                    <input type="number" id="edit-price" step="0.01" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-modal btn-cancel" id="btn-close-edit">Cancel</button>
+                    <button type="submit" class="btn-modal btn-save">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <h2 class="modal-title" style="font-size: 1.5rem; color: var(--red);">Delete Product?</h2>
+            <p style="margin-bottom: 20px;">Are you sure you want to remove this item permanently from the database? This cannot be undone.</p>
+            <div class="modal-actions">
+                <button class="btn-modal btn-cancel" id="btn-close-delete">Cancel</button>
+                <button class="btn-modal btn-delete" id="btn-confirm-delete">Yes, Delete</button>
+            </div>
+        </div>
+    </div>
+        <main>
+            <h1>Desserts</h1>
+       <script>
+         // --- FALLBACK INITIAL DATA (In case data.json is missing or blocked by CORS) ---
+        const fallbackData = [
+            { id: 1, image: "https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=400", name: "Waffle with Berries", category: "Waffle", price: 6.50 },
+            { id: 2, image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400", name: "Vanilla Bean Crème Brûlée", category: "Crème Brûlée", price: 7.00 },
+            { id: 3, image: "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=400", name: "Macaron Mix Smash", category: "Macaron", price: 8.00 },
+            { id: 4, image: "https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?w=400", name: "Classic Tiramisu", category: "Tiramisu", price: 5.50 },
+            { id: 5, image: "https://images.unsplash.com/photo-1541783245831-57d6fb0926d3?w=400", name: "Pistachio Baklava", category: "Baklava", price: 4.00 },
+            { id: 6, image: "https://images.unsplash.com/photo-1587314168485-3236d6710814?w=400", name: "Lemon Meringue Pie", category: "Pie", price: 5.00 }
+        ];
+
+        let products = [];
+        let cart = [];
+        let productToDeleteId = null;
+
+        // --- DOM ELEMENTS ---
+        const productsContainer = document.getElementById('products-container');
+        const cartCount = document.getElementById('cart-count');
+        const cartEmptyState = document.getElementById('cart-empty-state');
+        const cartActiveState = document.getElementById('cart-active-state');
+        const cartItemsContainer = document.getElementById('cart-items-container');
+        const cartTotalPrice = document.getElementById('cart-total-price');
+        
+        // Modals
+        const orderModal = document.getElementById('order-modal');
+        const editModal = document.getElementById('edit-modal');
+        const deleteModal = document.getElementById('delete-modal');
+        const confirmedItemsList = document.getElementById('confirmed-items-list');
+        const modalTotalPrice = document.getElementById('modal-total-price');
+
+        // Form fields
+        const editForm = document.getElementById('edit-form');
+        const editIdInput = document.getElementById('edit-id');
+        const editNameInput = document.getElementById('edit-name');
+        const editCategoryInput = document.getElementById('edit-category');
+        const editPriceInput = document.getElementById('edit-price');
+
+        // --- APP INITIALIZATION ---
+        async function initApp() {
+            try {
+                // Attempt to fetch from your project's data.json
+                const response = await fetch('data.json');
+                if (!response.ok) throw new Error("Could not fetch data.json file.");
+                const data = await response.json();
+                // Map local JSON structure if missing explicit IDs
+                products = data.map((item, index) => ({ id: index + 1, ...item }));
+            } catch (error) {
+                console.warn("Using fallback local data array. (Tip: Run via local server for true data.json parsing)");
+                products = [...fallbackData];
+            }
+            renderProducts();
+            updateCartUI();
+        }
+
+        // --- RENDER FUNCTIONS ---
+        function renderProducts() {
+            productsContainer.innerHTML = '';
+            products.forEach(product => {
+                const cartItem = cart.find(item => item.id === product.id);
+                const isSelected = !!cartItem;
+                const quantity = cartItem ? cartItem.quantity : 0;
+
+                const card = document.createElement('div');
+                card.className = `product-card ${isSelected ? 'active' : ''}`;
+                card.dataset.id = product.id;
+
+                card.innerHTML = `
+                    <img src="${product.image.desktop || product.image}" alt="${product.name}" class="product-image">
+                    
+                    <div class="action-container">
+                        <button class="btn-add-to-cart" onclick="addToCart(${product.id})">
+                            🛒 Add to Cart
+                        </button>
+                        <div class="quantity-control">
+                            <button class="qty-btn" onclick="updateQuantity(${product.id}, -1)">-</button>
+                            <span>${quantity}</span>
+                            <button class="qty-btn" onclick="updateQuantity(${product.id}, 1)">+</button>
+                        </div>
+                    </div>
+
+                    <div class="product-info">
+                        <p class="category">${product.category}</p>
+                        <h3 class="name">${product.name}</h3>
+                        <p class="price">$${parseFloat(product.price).toFixed(2)}</p>
+                    </div>
+
+                    <div class="admin-controls">
+                        <button class="btn-admin btn-edit" onclick="openEditModal(${product.id})">Edit</button>
+                        <button class="btn-admin btn-delete" onclick="openDeleteModal(${product.id})">Delete</button>
+                    </div>
+                `;
+                productsContainer.appendChild(card);
+            });
+        }
+
+        function updateCartUI() {
+            // Update total quantity count badge
+            const totalQty = cart.reduce((acc, item) => acc + item.quantity, 0);
+            cartCount.textContent = totalQty;
+
+            if (cart.length === 0) {
+                cartEmptyState.style.display = 'block';
+                cartActiveState.style.display = 'none';
+                return;
+            }
+
+            cartEmptyState.style.display = 'none';
+            cartActiveState.style.display = 'block';
+
+            cartItemsContainer.innerHTML = '';
+            let finalPrice = 0;
+
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                finalPrice += itemTotal;
+
+                const li = document.createElement('li');
+                li.className = 'cart-item';
+                li.innerHTML = `
+                    <div>
+                        <div class="cart-item-name">${item.name}</div>
+                        <div class="cart-item-meta">
+                            <span class="cart-item-qty">${item.quantity}x</span>
+                            <span class="cart-item-single-price">@ $${item.price.toFixed(2)}</span>
+                            <span class="cart-item-total-price">$${itemTotal.toFixed(2)}</span>
+                        </div>
+                    </div>
+                    <button class="btn-remove-item" onclick="removeFromCart(${item.id})">✕</button>
+                `;
+                cartItemsContainer.appendChild(li);
+            });
+
+            cartTotalPrice.textContent = `$${finalPrice.toFixed(2)}`;
+        }
+
+        // --- CART MUTATIONS (Assignment 2) ---
+        window.addToCart = function(id) {
+            const product = products.find(p => p.id === id);
+            const cartItem = cart.find(item => item.id === id);
+
+            if (!cartItem) {
+                cart.push({ ...product, quantity: 1 });
+            }
+            renderProducts();
+            updateCartUI();
+        }
+
+        window.updateQuantity = function(id, change) {
+            const cartItem = cart.find(item => item.id === id);
+            if (!cartItem) return;
+
+            cartItem.quantity += change;
+
+            if (cartItem.quantity <= 0) {
+                cart = cart.filter(item => item.id !== id);
+            }
+            renderProducts();
+            updateCartUI();
+        }
+
+        window.removeFromCart = function(id) {
+            cart = cart.filter(item => item.id !== id);
+            renderProducts();
+            updateCartUI();
+        }
+
+        // --- ORDER CONFIRMATION FLOW (Assignment 2) ---
+        document.getElementById('btn-open-confirm').addEventListener('click', () => {
+            confirmedItemsList.innerHTML = '';
+            let total = 0;
+
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                total += itemTotal;
+
+                const div = document.createElement('div');
+                div.className = 'confirmed-item';
+                div.innerHTML = `
+                    <div style="display: flex; align-items: center;">
+                        <img src="${item.image.thumbnail || item.image}" alt="${item.name}">
+                        <div>
+                            <div class="cart-item-name">${item.name}</div>
+                            <div>
+                                <span class="cart-item-qty" style="margin-right: 8px;">${item.quantity}x</span>
+                                <span class="cart-item-single-price">@ $${item.price.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <span style="font-weight: 600;">$${itemTotal.toFixed(2)}</span>
+                `;
+                confirmedItemsList.appendChild(div);
+            });
+
+            modalTotalPrice.textContent = `$${total.toFixed(2)}`;
+            orderModal.classList.add('active');
+        });
+
+        document.getElementById('btn-start-new').addEventListener('click', () => {
+            cart = [];
+            orderModal.classList.remove('active');
+            renderProducts();
+            updateCartUI();
+        });
+
+
+        // --- CRUD FLOW WITH CONFIRMATION DIALOG (Assignment 1) ---
+        
+        // 1. Edit Flow
+        window.openEditModal = function(id) {
+            const product = products.find(p => p.id === id);
+            if (!product) return;
+
+            editIdInput.value = product.id;
+            editNameInput.value = product.name;
+            editCategoryInput.value = product.category;
+            editPriceInput.value = product.price;
+
+            editModal.classList.add('active');
+        }
+
+        document.getElementById('btn-close-edit').addEventListener('click', () => {
+            editModal.classList.remove('active');
+        });
+
+        editForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = parseInt(editIdInput.value);
+
+            // Update item in local state database
+            products = products.map(p => {
+                if (p.id === id) {
+                    return {
+                        ...p,
+                        name: editNameInput.value,
+                        category: editCategoryInput.value,
+                        price: parseFloat(editPriceInput.value)
+                    };
+                }
+                return p;
+            });
+
+            // Sync structural changes with current live active shopping cart
+            cart = cart.map(item => {
+                if (item.id === id) {
+                    return {
+                        ...item,
+                        name: editNameInput.value,
+                        category: editCategoryInput.value,
+                        price: parseFloat(editPriceInput.value)
+                    };
+                }
+                return item;
+            });
+
+            editModal.classList.remove('active');
+            renderProducts();
+            updateCartUI();
+        });
+
+        // 2. Delete Flow with Custom Confirm Dialog
+        window.openDeleteModal = function(id) {
+            productToDeleteId = id;
+            deleteModal.classList.add('active');
+        }
+
+        document.getElementById('btn-close-delete').addEventListener('click', () => {
+            deleteModal.classList.remove('active');
+            productToDeleteId = null;
+        });
+
+        document.getElementById('btn-confirm-delete').addEventListener('click', () => {
+            if (productToDeleteId !== null) {
+                // Delete product from catalog listing
+                products = products.filter(p => p.id !== productToDeleteId);
+                // Automatically scrub product clean out from cart if it existed there
+                cart = cart.filter(item => item.id !== productToDeleteId);
+                
+                productToDeleteId = null;
+                deleteModal.classList.remove('active');
+                renderProducts();
+                updateCartUI();
+            }
+        });
+
+        // Fire-up application on load
+        initApp();
+       </script>
+
+</body>
+</html>
